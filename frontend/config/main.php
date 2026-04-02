@@ -37,14 +37,15 @@ return [
         'errorHandler' => [
             'errorAction' => 'site/error',
         ],
-        /*
         'urlManager' => [
             'enablePrettyUrl' => true,
             'showScriptName' => false,
             'rules' => [
+                '' => 'site/index',
+                '<action:[\w-]+>' => 'site/<action>',
+                'charts/<chart_id:\d+>' => 'site/index',
             ],
         ],
-        */
     ],
     'params' => $params,
 ];

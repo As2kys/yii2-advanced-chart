@@ -1,0 +1,7 @@
+Options -Indexes
+php_value upload_max_filesize 1M
+
+RewriteEngine on
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule . index.php [L]
