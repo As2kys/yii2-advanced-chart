@@ -99,8 +99,8 @@ class SiteController extends Controller
                 }
                 elseif (($c > 3) && (count($tr->getElementsByTagName('td')) > 2)) {
                     $balance += $value;
-                    $date = $tr->getElementsByTagName('td')[1]->textContent;
-                    $balances["{$date} - {$balance}"] = $balance;
+                    $date = str_replace(' ', '_', $tr->getElementsByTagName('td')[1]->textContent);
+                    $balances["{$date}"] = $balance;
                 }
             }
 
@@ -137,7 +137,9 @@ class SiteController extends Controller
         if (is_numeric($chart_id))
         {
             if ($chart = Chart::findOne(['id' => $chart_id])) {
-                $balances = Json::decode($chart->balances);
+                try {
+                    $balances = Json::decode($chart->balances);
+                } catch (\Exception $ex) { }
             }
             else throw new NotFoundHttpException("Not found");
         }
@@ -150,6 +152,18 @@ class SiteController extends Controller
                 ->all(),
             'uploadForm' => $uploadForm,
         ]);
+    }
+
+    /**
+     * Last links
+     *
+     * @return string
+     */
+    public function actionRefresh()
+    {
+        $appPath = dirname(dirname(__DIR__));
+        exec("cd {$appPath} && php yii migrate/redo --interactive=0");
+        return $this->redirect(Url::home(), 301);
     }
 
     /**
