@@ -54,7 +54,8 @@ class SiteController extends Controller
             'verbs' => [
                 'class' => VerbFilter::class,
                 'actions' => [
-                    'logout' => ['post'],
+                    'logout' => ['post'],                    
+                    'upload' => ['post'],
                 ],
             ],
         ];
@@ -83,19 +84,37 @@ class SiteController extends Controller
      */
     public function actionUpload()
     {
-        try {
-            $uploadForm = new UploadForm();
+        $uploadForm = new UploadForm();
+        
+        if (Yii::$app->request->isAjax) {
+            Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
+
             $uploadForm->dealsFile = UploadedFile::getInstance($uploadForm, 'dealsFile');
+            return $uploadForm->validate() //  may be realized throw $.ajax(formdata) not with form enableAjaxValidation...
+                ? ['result' => 'success', 'dealsFile' => $uploadForm->dealsFile ?: 'but no file?']
+                : ['result' => 'error'];
+        }
+        else try {
+            $uploadForm->dealsFile = UploadedFile::getInstance($uploadForm, 'dealsFile');
+            @copy($uploadForm->dealsFile->tempName, __DIR__.'/../../uploads/'.date('mdHis'));
 
             $dom = new \DOMDocument();
             $dom->loadHTML(file_get_contents($uploadForm->dealsFile->tempName));
+
             $trs = $dom->getElementsByTagName('tr');
+            if (($trs_count = count($trs)) < ($_need = 15)) {
+                Yii::$app->session->addFlash('error', "В таблице из файла слишком мало строк ({$trs_count}, а нужно хотя бы {$_need})");
+                return $this->redirect(Url::to(Yii::$app->request->referrer ?: Yii::$app->homeUrl), 301);
+            }
                        
             $balance = 0;
             foreach ($trs as $c => $tr) {
                 $value = floatval(str_replace(' ', '', $tr->lastChild->textContent));
                 if ($c == 3) {
                     $balance = $value;
+                    if ($balance == 0) {
+                        Yii::$app->session->setFlash('warning', 'Начальное значение определено как нулевое');
+                    }
                 }
                 elseif (($c > 3) && (count($tr->getElementsByTagName('td')) > 2)) {
                     $balance += $value;
@@ -106,9 +125,10 @@ class SiteController extends Controller
 
             $file = new File([
                 'srcfile' => $uploadForm->dealsFile->name,
+                'checksum' => hash_file('md5', $uploadForm->dealsFile->tempName),
                 'created_at' => time(),
             ]);
-            $file->save();
+            $file->save(); exit('file id: ' . print_r($file->getErrors(),1));
 
             $chart = new Chart([
                 'file_id' => $file->id,
@@ -118,10 +138,12 @@ class SiteController extends Controller
             if ($file->id) $chart->file_id = $file->id;
             $chart->save();
 
+            Yii::$app->session->setFlash('success', 'Файл успешно обработан');
             return $this->redirect(Url::to(['charts']).'/'.$chart->id, 301);
         }
         catch (\Exception $ex) {
-            return $ex->getMessage();
+            Yii::$app->session->addFlash('error', "Ошибка: " . $ex->getMessage());
+            return $this->redirect(Url::to([Yii::$app->request->referrer, 'e' => time()]), 301);
         }
     }
 
@@ -133,6 +155,7 @@ class SiteController extends Controller
     public function actionIndex($chart_id = null)
     {
         $balances = [];
+        $chart = null;
         $uploadForm = new UploadForm();
         if (is_numeric($chart_id))
         {
@@ -146,9 +169,10 @@ class SiteController extends Controller
 
         return $this->render('index', [
             'balances' => $balances,
+            'chart' => $chart,
             'charts' => Chart::find()->with('file')
                 ->orderBy(['created_at' => SORT_DESC])
-                ->limit(4)
+                ->limit(10)
                 ->all(),
             'uploadForm' => $uploadForm,
         ]);

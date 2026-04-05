@@ -37,12 +37,12 @@ else {
         google.charts.setOnLoadCallback(drawChart);
 
         function drawChart() {
-            var data = google.visualization.arrayToDataTable([["Day", "Баланс"], '
+            var data = google.visualization.arrayToDataTable([["Дата", "Баланс"], '
                 . implode(', ', $balances_chart)
             . ']);
 
             var options = {
-                title: "",
+                title: "'.($chart ? $chart->srcfile.date(' (загружен d.m H:i)', $chart->created_at) : 'Баланс').'",
                 curveType: "function",
                 legend: { position: "bottom" },
                 tooltip: { isHtml: true },
@@ -63,7 +63,8 @@ else {
                 <?php
                     $form = ActiveForm::begin([
                         'action' => Url::to(['site/upload']),
-                        'id' => 'upload-balance',
+                        'enableAjaxValidation' => true,
+                        'id' => 'upload-deals-file',
                         'method' => 'POST',
                         'options' => ['enctype' => 'multipart/form-data']
                     ]);
@@ -105,6 +106,10 @@ else {
     </div>
 </div>
 <?php
+    if (Yii::$app->session->hasFlash('success')):
+        ?><div class="alert alert-success"><?= Yii::$app->session->getFlash('success') ?></div><?php
+    endif;
+
     $this->registerJs('
         $(".charts-list [data-redo]").click(function(event) {
             if (confirm("Всё удалится, продолжить заново?")) {
